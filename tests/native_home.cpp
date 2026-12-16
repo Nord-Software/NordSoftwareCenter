@@ -46,7 +46,7 @@ static void checkThemeIcons(ui::Window& window,const std::string& page,int categ
         ui::Theme::setCurrent(theme);window.grab();
         int navigationCount=0,categoryCount=0,dropCount=0;
         std::function<void(ui::View*)> visit=[&](ui::View* view){
-            if(dynamic_cast<NavigationItem*>(view)){checkGlyph(view);navigationCount++;}
+            if(dynamic_cast<ui::NavigationItem*>(view)){checkGlyph(view);navigationCount++;}
             if(dynamic_cast<CategoryTile*>(view)){checkGlyph(view);categoryCount++;}
             if(dynamic_cast<DropPanel*>(view)){checkGlyph(view);dropCount++;}
             for(auto& child:view->children())visit(child.get());

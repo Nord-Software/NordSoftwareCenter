@@ -20,11 +20,18 @@
 
 #include <base/event_loop.h>
 #include <base/json.h>
+#include <base/user_api.h>
 #include <base/paths.h>
 #include <base/process.h>
 #include <base/timer.h>
 #include <base/url.h>
 #include <ui/application.h>
+#include <ui/frosted_surface.h>
+#include <ui/sidebar.h>
+#include <ui/window_chrome.h>
+#include <ui/content_tile.h>
+#include <ui/content_grid.h>
+#include <ui/window_controls.h>
 #include <ui/button.h>
 #include <ui/combo_box.h>
 #include <ui/dialog_window.h>
@@ -178,15 +185,16 @@ static size_t preferredVariant(const std::vector<J>& choices,const Preferences& 
     }
     return selected;
 }
-class Panel : public ui::Column {
+class Panel : public ui::FrostedSurface {
 public:
-    explicit Panel(bool accent=false,double radius=16): m_accent(accent),m_radius(radius) { setMargins(ui::Margins::all(20)); setSpacing(12); }
-protected:
-    void paint(ui::Painter& p) override {
-        auto color=m_accent ? ui::Theme::current().highlight.withAlpha(.10) : ui::Theme::current().secondBackground;
-        if(m_radius>0)p.fillRoundedRect(localRect(),m_radius,color);else p.fillRect(localRect(),color);
+    explicit Panel(bool accent=false, double radius=16)
+        : ui::FrostedSurface(
+            accent ? ui::FrostedRole::Floating
+                   : ui::FrostedRole::Structural) {
+        setCornerRadius(radius);
+        setMargins(ui::Margins::all(20));
+        setSpacing(12);
     }
-private: bool m_accent;double m_radius;
 };
 
 class UpdateOperation : public ui::DialogWindow {
@@ -330,69 +338,46 @@ protected:
 private: ui::Row* m_row; ui::IconImage* m_icon; bool m_selected=false;
 };
 
-class NavigationItem : public ui::Button {
+class CategoryTile : public ui::ContentTile {
 public:
-    NavigationItem(const std::string& text,const std::string& icon):ui::Button(""){
-        m_content=addChild<ui::Row>();m_content->setSpacing(10);m_content->setMargins({12,9,12,9});
-        auto* glyph=m_content->addChild<ui::Icon>(icon,20);size(glyph,20,20);
-        label(m_content,text,13,500);size(this,-1,42,true);
+    CategoryTile(
+        const std::string& name,
+        const std::string& description,
+        const std::string& icon)
+        : ui::ContentTile(
+            std::make_unique<ui::Icon>(icon,32),
+            name,
+            description,
+            2.0)
+    {
+        setToolTip(description);
+        setLayoutHints({.fillWidth=true, .margins={}});
     }
-    void setSelected(bool selected){m_selected=selected;requestPaint();}
-protected:
-    void layout() override {m_content->setGeometry(localRect());}
-    void paint(ui::Painter& p) override {
-        if(m_selected)p.fillRoundedRect(localRect(),9,ui::Theme::current().highlight.withAlpha(.16));
-        else if(m_hot)p.fillRoundedRect(localRect(),9,ui::Theme::current().text.withAlpha(.05));
-        if(hasVisibleFocus())p.strokeRoundedRect(localRect().adjusted(1,1,-1,-1),9,ui::Theme::current().highlight,1.5);
-    }
-    void pointerEnter() override {ui::Button::pointerEnter();m_hot=true;requestPaint();}
-    void pointerLeave() override {ui::Button::pointerLeave();m_hot=false;requestPaint();}
-private:ui::Row* m_content;bool m_selected=false,m_hot=false;
 };
-class CategoryTile : public ui::Button {
+
+class FeaturedCard : public ui::ContentTile {
 public:
-    CategoryTile(const std::string& name,const std::string& description,const std::string& icon):ui::Button(""){
-        m_content=addChild<ui::Row>();m_content->setMargins({16,15,16,15});m_content->setSpacing(12);
-        auto* glyph=m_content->addChild<ui::Icon>(icon,32);size(glyph,32,32);
-        auto* text=m_content->addChild<ui::Column>();text->setSpacing(4);size(text,-1,-1,true);
-        label(text,name,14,600);auto* descriptionLabel=label(text,description,11,400,true);descriptionLabel->setColor(ui::ColorId::DisabledText);descriptionLabel->setMaximumLineCount(2);
-        size(this,-1,86,true);
+    explicit FeaturedCard(const J& item)
+        : ui::ContentTile(
+            artwork(item),
+            str(item,"feature_name"),
+            sourceName(item),
+            1.6)
+    {
+        setToolTip(str(item,"summary"));
+        setLayoutHints({.fillWidth=true, .margins={}});
     }
-protected:
-    void layout() override {m_content->setGeometry(localRect());}
-    void paint(ui::Painter& p) override {
-        p.fillRoundedRect(localRect(),12,ui::Theme::current().secondBackground);
-        if(m_hot)p.fillRoundedRect(localRect(),12,ui::Theme::current().highlight.withAlpha(.06));
-        if(hasVisibleFocus())p.strokeRoundedRect(localRect().adjusted(1,1,-1,-1),12,ui::Theme::current().highlight,1.5);
+
+private:
+    static std::unique_ptr<ui::IconImage> artwork(const J& item)
+    {
+        auto icon=std::make_unique<ui::IconImage>(
+            str(item,"icon"),48);
+        icon->setFallbackName("application-x-executable");
+        return icon;
     }
-    void pointerEnter() override {ui::Button::pointerEnter();m_hot=true;requestPaint();}
-    void pointerLeave() override {ui::Button::pointerLeave();m_hot=false;requestPaint();}
-private:ui::Row* m_content;bool m_hot=false;
 };
-class FeaturedCard : public ui::Button {
-public:
-    explicit FeaturedCard(const J& item):ui::Button(""){
-        m_content=addChild<ui::Column>();m_content->setMargins(ui::Margins::all(18));m_content->setSpacing(12);
-        auto* heading=m_content->addChild<ui::Row>();heading->setSpacing(12);size(heading,-1,48,true);
-        auto* icon=heading->addChild<ui::IconImage>(str(item,"icon"),48);icon->setFallbackName("application-x-executable");size(icon,48,48);
-        auto* name=label(heading,str(item,"feature_name"),17,650,true);name->setMaximumLineCount(2);size(name,-1,-1,true);
-        auto* summary=label(m_content,str(item,"summary"),12,400,true);summary->setMaximumLineCount(2);
-        m_content->addStretch();
-        auto* source=label(m_content,sourceName(item),10);source->setColor(ui::ColorId::DisabledText);
-        auto* action=label(m_content,"View details →",12,600);action->setColor(ui::Theme::current().highlight);
-        setToolTip(str(item,"summary"));size(this,-1,204,true);
-    }
-protected:
-    void layout() override {m_content->setGeometry(localRect());}
-    void paint(ui::Painter& p) override {
-        p.fillRoundedRect(localRect(),14,ui::Theme::current().secondBackground);
-        if(m_hot)p.fillRoundedRect(localRect(),14,ui::Theme::current().highlight.withAlpha(.05));
-        if(m_hot || hasVisibleFocus())p.strokeRoundedRect(localRect().adjusted(1,1,-1,-1),14,ui::Theme::current().highlight.withAlpha(.5),1.5);
-    }
-    void pointerEnter() override {ui::Button::pointerEnter();m_hot=true;requestPaint();}
-    void pointerLeave() override {ui::Button::pointerLeave();m_hot=false;requestPaint();}
-private:ui::Column* m_content;bool m_hot=false;
-};
+
 class DropPanel : public Panel {
 public:
     DropPanel():Panel(false,14){}
@@ -408,14 +393,21 @@ private:bool m_active=false;
 
 class AppCenter {
 public:
-    AppCenter(ui::Application& app, bool preview, bool startOnUpdates=false): m_app(app), m_preview(preview), m_debounce(&app.loop()), m_iconDebounce(&app.loop()) {
+    AppCenter(ui::Application& app, bool preview, bool startOnUpdates=false, bool native=false):
+        m_app(app), m_native(native), m_preview(preview), m_debounce(&app.loop()), m_iconDebounce(&app.loop()) {
+        if(m_native) {
+            m_userApi = std::make_unique<base::UserApiClient>(
+                "org.nordos.software",
+                "/usr/bin/nord-user-api",
+                &app.loop());
+        }
         registerInterfaceIcons();
         m_sourceChoices=m_preferences.choices();
         auto brand=branding();
-        const auto displayName=brand["display_name"].toString("Cutefish App Center");
+        const auto displayName=brand["display_name"].toString("Nord Software");
         m_displayName=displayName;
-        m_author=brand["author"].toString("David Stinnett");m_brandIcon=brand["icon"].toString("org.cutefish.AppCenter");
-        m_distribution=brand["distribution_label"].toString("Debian 13");m_projectUrl=brand["project_url"].toString("https://github.com/serjykalstryke/cutefish-app-center");
+        m_author=brand["author"].toString("David Stinnett");m_brandIcon=brand["icon"].toString("org.nordos.software");
+        m_distribution=brand["distribution_label"].toString("NordOS");m_projectUrl=brand["project_url"].toString("https://github.com/serjykalstryke/NordSoftwareCenter");
         m_window.setTitle(displayName); m_window.setMinimumSize({1000,700}); m_window.resize({1200,850});
         m_window.setRestoreId("main");
         m_window.onCloseRequested=[this] {
@@ -428,28 +420,63 @@ public:
         drop->onDropped=[this](const std::vector<std::string>& urls){
             if(!m_busy && !urls.empty()) if(auto p=base::url::toLocalFile(urls.front())) inspect(*p);
         };
-        auto* body=drop->addChild<ui::Row>(); size(body,-1,-1,true,true);
-        auto* sideSurface=body->addChild<Panel>(false,0); size(sideSurface,192,-1,false,true);
-        sideSurface->setMargins(ui::Margins::all(0));
-        auto* windowControls=sideSurface->addChild<ui::WindowHeader>(48);
-        windowControls->setButtonsCentered(true);windowControls->setButtonMargin(14);size(windowControls,-1,48,true);
-        auto* sidebar=sideSurface->addChild<ui::Column>();size(sidebar,-1,-1,true,true);
-        sidebar->setMargins({16,10,16,18});sidebar->setSpacing(12);
-        auto* brandRow=sidebar->addChild<ui::Row>();brandRow->setSpacing(10);size(brandRow,-1,54,true);
-        auto* mark=brandRow->addChild<ui::IconImage>(brand["icon"].toString("org.cutefish.AppCenter"),36);size(mark,36,36);
-        label(brandRow,brand["sidebar_name"].toString("App Center"),16,650,true);
-        size(sidebar->addChild<ui::View>(),-1,8);
-        for(const auto& entry:std::vector<std::vector<std::string>>{{"Catalog","discover","grid"},{"Installed","installed","list"},{"Install from File","files","folder"}}){
-            auto* button=sidebar->addChild<NavigationItem>(entry[0],entry[2]);
-            button->onClicked=[this,page=entry[1]]{navigate(page);};m_nav.push_back(button);m_navPages.push_back(entry[1]);
+        auto* chrome=drop->addChild<ui::WindowChrome>();
+        size(chrome,-1,-1,true,true);
+        chrome->setLeadingWidth(220);
+        m_window.setTopDragHeight(42);
+
+        chrome->topLeadingControls()
+            ->addChild<ui::WindowControls>();
+
+        auto* sidebar=chrome->sidebar();
+
+        auto* brandRow=sidebar->addChild<ui::Row>();
+        brandRow->setSpacing(10);
+        size(brandRow,-1,54,true);
+
+        auto* mark=brandRow->addChild<ui::IconImage>(
+            brand["icon"].toString("org.nordos.software"),36);
+        size(mark,36,36);
+
+        label(brandRow,
+            brand["sidebar_name"].toString("Software"),
+            16,650,true);
+
+        for(const auto& entry:std::vector<std::vector<std::string>>{
+            {"Catalog","discover","grid"},
+            {"Installed","installed","list"},
+            {"Install from File","files","folder"}}){
+
+            auto* button=sidebar->addChild<ui::NavigationItem>(
+                entry[0],entry[2]);
+
+            button->onActivated=[this,page=entry[1]]{
+                navigate(page);
+            };
+
+            m_nav.push_back(button);
+            m_navPages.push_back(entry[1]);
         }
+
         sidebar->addStretch();
-        auto* settings=sidebar->addChild<NavigationItem>("Settings","app-center-settings");settings->onClicked=[this]{navigate("settings");};m_nav.push_back(settings);m_navPages.push_back("settings");
-        auto* about=sidebar->addChild<NavigationItem>("About","info");about->onClicked=[this]{navigate("about");};m_nav.push_back(about);m_navPages.push_back("about");
-        auto* main=body->addChild<ui::Column>(); size(main,-1,-1,true,true);
+
+        auto* settings=sidebar->addChild<ui::NavigationItem>(
+            "Settings","app-center-settings");
+
+        settings->onActivated=[this]{navigate("settings");};
+        m_nav.push_back(settings);
+        m_navPages.push_back("settings");
+
+        auto* about=sidebar->addChild<ui::NavigationItem>(
+            "About","info");
+
+        about->onActivated=[this]{navigate("about");};
+        m_nav.push_back(about);
+        m_navPages.push_back("about");
+
+        auto* main=chrome->contentPane();
         main->setMargins({26,0,26,18}); main->setSpacing(14);
-        auto* header=main->addChild<ui::WindowHeader>(38);size(header,-1,38,true);
-        header->setCloseVisible(false);header->setMinimizeVisible(false);header->setMaximizeVisible(false);
+        size(main->addChild<ui::View>(),-1,18);
 
         auto* titleLine=main->addChild<ui::Row>();titleLine->setSpacing(12);size(titleLine,-1,-1,true);
         m_back=titleLine->addChild<ui::Button>("← Back");size(m_back,86,34);
@@ -496,12 +523,15 @@ public:
         m_iconDebounce.setSingleShot(true);m_iconDebounce.onTimeout=[this]{loadVisibleIcons();};
         m_window.setContentView(std::move(drop));
         setupMenu();
-        if(startOnUpdates){
+        if(m_native) {
+            navigate("installed");
+        }
+        else if(startOnUpdates){
             if(!m_preview)loadStartupUpdates();
             openUpdates();
         }
         else navigate("discover");
-        if(m_preview) {
+        if(m_preview && !m_native) {
             m_featured=J::Array{
                 J::object({{"source","flatpak"},{"remote","flathub"},{"scope","system"},{"feature_name","Firefox"},{"name","Firefox"},{"query","firefox"},{"summary","Browse the web with a fast, private browser."},{"icon","firefox"}}),
                 J::object({{"source","deb"},{"scope","system"},{"feature_name","LibreOffice"},{"name","LibreOffice"},{"query","libreoffice"},{"summary","Documents, spreadsheets and presentations."},{"icon","libreoffice-startcenter"}}),
@@ -533,7 +563,7 @@ private:
     void request(const J& data, std::function<void(const J&)> done, bool mutating=false,
                  std::function<void(const J&)> onEvent={},
                  std::function<void(const std::string&,bool)> onError={}) {
-        if(m_preview || m_busy) return;
+        if(m_native || m_preview || m_busy) return;
         cancelDetails();cancelIcons();
         if(mutating){
             m_sourcesLoaded=false;cancelDiscover();cancelUpdateCheck();m_featuredLoaded=false;m_libraryLoaded=false;m_updatesLoaded=false;
@@ -590,6 +620,7 @@ private:
         m_message->setConfirmText("Close");m_message->setCancelVisible(false);m_message->show();
     }
     void chooseFile() {
+        if(m_native)return;
         if(m_page!="files")navigate("files");
         m_chooser=std::make_unique<ui::FileChooser>(&m_window);
         m_chooser->setTitle("Open software package");
@@ -599,6 +630,7 @@ private:
         m_chooser->open();
     }
     void inspect(std::string path) {
+        if(m_native)return;
         if(m_page!="files")navigate("files");
         if(auto local=base::url::toLocalFile(path))path=*local;
         m_reviewedFile=std::filesystem::path(path).filename().string();
@@ -615,9 +647,10 @@ private:
         if(page!="installed"){cancelUpdateCheck();discardStartupUpdates();}
         m_page=page;m_mode=page=="installed"?"installed":"search";
         m_search->setText("");m_source->setCurrentIndex(0);m_reviewedFile.clear();refresh(checkForUpdates);
-        if(page=="installed")loadUpdateCheckStatus();
+        if(page=="installed" && !m_native)loadUpdateCheckStatus();
     }
     void openUpdates(bool checkForUpdates=false) {
+        if(m_native)return;
         if(m_busy)return;
         m_softwareView->setCurrentIndex(1);
         m_updateFilter->setCurrentIndex(1);
@@ -631,6 +664,11 @@ private:
     }
     void reloadView() {
         if(m_busy)return;
+        if(m_native){
+            if(m_page=="installed")loadNativeInventory();
+            else refresh();
+            return;
+        }
         if(m_page=="installed"){m_updatesLoaded=false;loadLibrary(true);return;}
         if(m_page=="settings" && m_settingsSection==1){loadSources();return;}
         cancelDiscover();m_featuredLoaded=false;refresh();
@@ -640,7 +678,195 @@ private:
         m_detail->setContent<ui::Column>();
         m_detail->setVisible(false);m_warnings->setVisible(false);m_footer->setVisible(false);
     }
+    void loadNativeInventory() {
+        if(m_busy || !m_userApi)return;
+
+        m_nativeInventory.clear();
+        m_nativeLoaded=false;
+        m_nativeError.clear();
+
+        const char* channel=std::getenv("NORD_USER_API_CHANNEL");
+
+        if(!channel || std::string(channel)!="stdin-seqpacket-v1"){
+            m_nativeError="An authenticated NordOS session is required.";
+            renderNativePage();
+            return;
+        }
+
+        busy(true);
+        m_status->setText("Waiting for application discovery authorization…");
+
+        if(!m_userApi->request(
+            "applications.discover", {},
+            [this](base::UserApiClient::Result result){
+                busy(false);
+
+                if(!result.ok){
+                    m_nativeError=result.error.empty()
+                        ?"Application discovery was not authorized."
+                        :result.error;
+                }
+                else if(!result.data.isArray()){
+                    m_nativeError="Invalid application inventory response.";
+                }
+                else {
+                    for(const auto& item:result.data.toArray()){
+                        if(!item.isObject() ||
+                           str(item,"id").empty() ||
+                           str(item,"name").empty() ||
+                           str(item,"status")!="installed")
+                            continue;
+
+                        m_nativeInventory.push_back(item);
+                    }
+
+                    m_nativeLoaded=true;
+                }
+
+                renderNativePage();
+            }))
+        {
+            busy(false);
+            m_nativeError="Could not start application discovery.";
+            renderNativePage();
+        }
+    }
+
+    void renderNativePage() {
+        resetPage();
+        updateNavigation();
+
+        const bool installed=m_page=="installed";
+
+        m_back->setVisible(false);
+        m_controls->setVisible(installed);
+        m_source->setVisible(false);
+        m_reload->setVisible(installed);
+        m_reload->setText("Reload");
+        m_managementControls->setVisible(false);
+        m_metadataControls->setVisible(false);
+        m_subtitle->setVisible(true);
+
+        if(m_page=="about"){
+            m_title->setText("About");
+            m_subtitle->setVisible(false);
+            aboutPage();
+            return;
+        }
+
+        auto* content=m_list->setContent<ui::Column>();
+        content->setSpacing(14);
+        content->setMargins({0,12,0,18});
+
+        if(!installed){
+            if(m_page=="discover"){
+                m_title->setText("Catalog");
+                m_subtitle->setText("Nord Software Repository");
+                label(content,"The software repository is not configured.",18,600,true);
+                label(content,"Installed applications are available in the Installed section.",13,400,true);
+            }
+            else if(m_page=="files"){
+                m_title->setText("Install from File");
+                m_subtitle->setText("Native NordOS packages (.npkg)");
+                label(content,"Graphical package installation is not yet available.",16,600,true);
+            }
+            else{
+                m_title->setText("Settings");
+                m_subtitle->setText("Native software management");
+                label(content,"Software source configuration is not yet available.",16,600,true);
+            }
+            return;
+        }
+
+        m_title->setText("Installed");
+        m_subtitle->setText("Applications registered in your User Space.");
+
+        if(!m_nativeError.empty()){
+            label(content,m_nativeError,14,500,true);
+            label(content,"Select Reload to try again.",13,400,true);
+            return;
+        }
+
+        if(!m_nativeLoaded){
+            label(content,"Application discovery requires your permission.",14,500,true);
+            return;
+        }
+
+        auto lower=[](std::string value){
+            std::transform(
+                value.begin(), value.end(), value.begin(),
+                [](unsigned char c){
+                    return char(std::tolower(c));
+                });
+            return value;
+        };
+
+        const auto query=lower(m_search->text());
+        size_t count=0;
+
+        for(const auto& item:m_nativeInventory){
+            const auto name=str(item,"name");
+            const auto id=str(item,"id");
+            const auto environment=str(item,"environment");
+            const auto category=str(item,"category");
+
+            if(!query.empty() &&
+               lower(name+" "+id+" "+environment+" "+category)
+                   .find(query)==std::string::npos)
+                continue;
+
+            auto* panel=content->addChild<Panel>();
+            size(panel,-1,-1,true);
+            panel->setMargins(ui::Margins::all(16));
+
+            auto* row=panel->addChild<ui::Row>();
+            row->setSpacing(16);
+            size(row,-1,-1,true);
+
+            auto* icon=row->addChild<ui::IconImage>(
+                "application-x-executable",48);
+            size(icon,48,48);
+
+            auto* info=row->addChild<ui::Column>();
+            info->setSpacing(6);
+            size(info,-1,-1,true);
+
+            label(info,name,18,650,true);
+            label(info,
+                str(item,"version")+" · "+environment,
+                13,400,true);
+
+            label(info,
+                item["runtime_available"].toBool()
+                    ?"Installed"
+                    :"Installed · Runtime unavailable",
+                12,400,true);
+
+            ++count;
+        }
+
+        if(count==0)
+            label(content,
+                m_nativeInventory.empty()
+                    ?"No installed applications."
+                    :"No matching applications.",
+                14,400,true);
+
+        m_footer->setVisible(true);
+        m_status->setText(
+            std::to_string(count)+" installed applications");
+    }
+
     void refresh(bool checkForUpdates=false) {
+        if(m_native){
+            if(m_busy)return;
+            renderNativePage();
+            if(m_page=="installed" &&
+               !m_nativeLoaded &&
+               m_nativeError.empty())
+                loadNativeInventory();
+            return;
+        }
         if(m_busy)return;
         updateNavigation();
         const bool catalogPage=m_page=="discover" || m_page=="installed";
@@ -961,11 +1187,12 @@ private:
             auto* next=heading->addChild<ui::Button>("›");size(next,32,30);next->setToolTip("Next featured apps");next->setEnabled(m_featuredPage+1<pages);
             previous->onClicked=[this]{m_app.loop().post([this]{if(m_featuredPage>0)--m_featuredPage;landing();});};
             next->onClicked=[this]{m_app.loop().post([this]{++m_featuredPage;landing();});};
-            auto* cards=content->addChild<ui::Row>();cards->setSpacing(14);size(cards,-1,204,true);
+            auto* cards=content->addChild<ui::ContentGrid>(3,180.,260.);
+            cards->setLayoutHints({.fillWidth=true, .margins={}});
             const size_t start=m_featuredPage*3;
             for(size_t i=start;i<std::min(start+3,m_featured.size());i++){
                 auto* card=cards->addChild<FeaturedCard>(m_featured[i]);const auto query=str(m_featured[i],"query"),title=str(m_featured[i],"feature_name");
-                card->onClicked=[this,query,title]{m_app.loop().post([this,query,title]{searchFor(query,title);});};
+                card->onActivated=[this,query,title]{m_app.loop().post([this,query,title]{searchFor(query,title);});};
             }
         } else {
             auto* empty=content->addChild<Panel>();size(empty,-1,150,true);
@@ -973,7 +1200,8 @@ private:
             if(m_featuredLoaded){label(empty,"Search your configured sources or explore a category below.",12,400,true);}
         }
         label(content,"Explore categories",19,650);
-        auto* categories=content->addChild<ui::Grid>(3);categories->setColumnSpacing(12);categories->setRowSpacing(12);size(categories,-1,-1,true);
+        auto* categories=content->addChild<ui::ContentGrid>(4,150.,220.);
+        categories->setLayoutHints({.fillWidth=true, .margins={}});
         for(const auto& category:std::vector<std::vector<std::string>>{
             {"Internet","Browsers, mail and chat","app-center-internet","internet"},
             {"Graphics","Images, illustration and design","app-center-graphics","graphics"},
@@ -984,7 +1212,7 @@ private:
             {"Education","Learning and reference","app-center-education","education"},
             {"Utilities","Useful everyday tools","app-center-utilities","utilities"}}){
             auto* tile=categories->addChild<CategoryTile>(category[0],category[1],category[2]);auto query=category[3],name=category[0];
-            tile->onClicked=[this,query,name]{m_app.loop().post([this,query,name]{searchFor(query,name);});};
+            tile->onActivated=[this,query,name]{m_app.loop().post([this,query,name]{searchFor(query,name);});};
         }
     }
     void settingsPage() {
@@ -1440,10 +1668,11 @@ private:
         software->addItem("Refresh Debian Catalog",[this]{if(!m_busy)request(J::object({{"op","refresh"}}),[this](const J&){refresh();},true);});
         software->addItem("Refresh Flatpak Catalog",[this]{if(!m_busy)request(J::object({{"op","refresh_flatpak"}}),[this](const J&){refresh();},true);});
         auto* help=m_mainMenu->addSubmenu("Help");help->setRole(ui::MenuRole::Help);
-        help->addItem("Build Instructions and Help",[this]{openWebsite("https://github.com/serjykalstryke/cutefish-app-center#build-from-source-on-debian-13");});
+        help->addItem("Build Instructions and Help",[this]{openWebsite("https://github.com/serjykalstryke/NordSoftwareCenter#build-from-source-on-debian-13");});
         m_app.setMainMenu(m_mainMenu.get());
     }
     void openWebsite(const std::string& url) {
+        if(m_native)return;
         if(url.starts_with("https://") && base::Process::startDetached("/usr/bin/xdg-open",{url})<0)
             message("Open website","Could not open your web browser.");
     }
@@ -1646,6 +1875,12 @@ private:
     ui::Application& m_app;
     Preferences m_preferences;
     int m_settingsSection=0;bool m_sourcesLoaded=false;J m_sources;
+    bool m_native=false;
+    bool m_nativeLoaded=false;
+    std::string m_nativeError;
+    J::Array m_nativeInventory;
+    std::unique_ptr<base::UserApiClient> m_userApi;
+
     bool m_preview=false,m_busy=false,m_mutating=false;
     std::string m_mode="search",m_page="discover",m_buffer,m_displayName,m_author,m_brandIcon,m_distribution,m_projectUrl,m_reviewedFile;
     std::string m_browseTitle,m_browseQuery;
@@ -1674,7 +1909,7 @@ private:
     DropPanel* m_dropZone=nullptr;
     ui::ProgressBar* m_bar;
     ui::ScrollView *m_list,*m_detail;
-    std::vector<NavigationItem*> m_nav;
+    std::vector<ui::NavigationItem*> m_nav;
     std::vector<std::string> m_navPages;
     std::vector<AppRow*> m_rows;
     std::vector<std::vector<J>> m_groups;
@@ -1691,18 +1926,20 @@ private:
 };
 
 int main(int argc,char** argv) {
-    bool preview=false,updates=false;std::string screenshot,path;
+    bool preview=false,updates=false,native=false;std::string screenshot,path;
     for(int i=1;i<argc;i++) {
         std::string arg=argv[i];
-        if(arg=="--preview")preview=true;
+        if(arg=="--native")native=true;
+        else if(arg=="--preview")preview=true;
         else if(arg=="--updates")updates=true;
         else if(arg=="--screenshot" && i+1<argc){screenshot=argv[++i];preview=true;}
         else if(arg=="--help") {std::cout<<"cutefish-app-center [FILE.deb|FILE.AppImage|--updates] [--preview] [--screenshot PATH]\n";return 0;}
         else if(path.empty())path=arg;
     }
     ui::Application app(argc,argv,screenshot.empty()?ui::Application::Platform::Wayland:ui::Application::Platform::Headless);
-    app.setApplicationId("org.cutefish.AppCenter");
-    AppCenter store(app,preview,updates && path.empty());store.show();
+    app.setApplicationId("org.nordos.software");
+    if(native && preview)return 2;
+    AppCenter store(app,preview,updates && path.empty(),native);store.show();
     if(!screenshot.empty())return store.window().grab().savePng(screenshot)?0:1;
     if(!path.empty())app.loop().post([&]{store.open(path);});
     return app.run();
