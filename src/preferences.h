@@ -18,14 +18,14 @@
 #include <base/paths.h>
 
 class Preferences {
-    using Json = cutefish::base::json::Value;
+    using Json = nord::base::json::Value;
 public:
     explicit Preferences(std::filesystem::path path=defaultPath()):m_path(std::move(path)) {
         readCurrent(m_data,m_error);
     }
     static std::filesystem::path defaultPath() {
         if(const char* path=std::getenv("CUTEFISH_APP_CENTER_PREFERENCES");path && *path)return path;
-        std::filesystem::path config=cutefish::base::paths::configHome();
+        std::filesystem::path config=nord::base::paths::configHome();
         if(const char* path=std::getenv("XDG_CONFIG_HOME");path && std::filesystem::path(path).is_absolute())config=path;
         return config/"cutefish-app-center/preferences.json";
     }

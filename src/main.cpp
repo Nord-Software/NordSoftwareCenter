@@ -50,8 +50,8 @@
 #include "interface_icons.h"
 #include "preferences.h"
 
-namespace ui = cutefish::ui;
-namespace base = cutefish::base;
+namespace ui = nord::ui;
+namespace base = nord::base;
 using J = base::json::Value;
 using namespace std::chrono_literals;
 

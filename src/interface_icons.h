@@ -21,5 +21,5 @@ inline void registerInterfaceIcons() {
         {"app-center-utilities", R"(<path d="M14 4a6 6 0 0 0-7 7l-4 4a2.8 2.8 0 0 0 4 4l4-4a6 6 0 0 0 7-7l-4 4-3-3 4-4z"/>)"},
     };
     for (const auto& [name, paths] : glyphs)
-        cutefish::ui::Icon::registerGlyph(name, start + paths + "</svg>");
+        nord::ui::Icon::registerGlyph(name, start + paths + "</svg>");
 }
