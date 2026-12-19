@@ -30,38 +30,20 @@ independent of Nord Software Center.
 The projects may continue to share useful open-source work
 while their respective platform requirements evolve.
 
-## Current foundation
+## Current implementation
 
-The inherited application provides a native C++20 graphical
-frontend and a Python-based software-management backend.
+The NordOS application is called **Nord Software**. Its C++20 frontend
+uses Nord Toolkit and SoftGlass. The native `nord-software` package
+runs in an isolated NordOS application session and reads installed
+applications through the Nord User API.
 
-Existing provider support includes:
-
-| Provider | Responsibility |
+| Mode | What it supports |
 | --- | --- |
-| Debian | Distribution packages and repositories |
-| Flatpak | Applications and associated runtimes |
-| Snap | Applications and supporting components |
-| AppImage | Portable application discovery and import |
+| Native NordOS | Installed application discovery through the Nord User API; native packaging and deployment through Thor and Heimdall |
+| Transitional Linux | The inherited Python backend and Debian, Flatpak, Snap and AppImage providers |
 
-Existing functionality includes:
-
-- Search and categorized application discovery.
-- Unified catalog identities across supported sources.
-- Source selection and preferences.
-- Installed software inventory.
-- Software update review.
-- Background update checks.
-- Update history and failure recovery.
-- Local package and AppImage import.
-- Application details and artwork.
-- Explicit software-source management.
-
-Provider capabilities differ. AppImage downloads and updates,
-for example, are currently publisher-managed.
-
-These capabilities describe the inherited implementation,
-not a completed native NordOS package-management system.
+The native build does not expose the full set of inherited providers.
+Nord Software does not authorize privileged operations itself.
 
 ## Target NordOS architecture
 
@@ -101,76 +83,31 @@ The eventual Software Center should present compatible software
 without requiring users to manually assemble its execution
 environment.
 
-The subsystem integration and native package format remain
-under development.
-
-## Nord SoftGlass
-
-Nord Software Center will adopt the shared Nord Toolkit and
-SoftGlass design language.
-
-The design should preserve the inherited application's useful
-catalog, source-selection and management functionality while
-aligning its interface with NordOS Human Interface Guidelines.
-
-First-party Nord Software will favor discoverable graphical
-controls over dependence on traditional application menu bars.
-
-## Development status
-
-This repository has only recently been separated from
-Cutefish App Center.
-
-Its current source retains:
-
-- The CutefishToolkit CMake dependency.
-- The cutefish-app-center executable and package identity.
-- Existing Cutefish desktop and service identifiers.
-- Inherited Debian packaging and provider integration.
-- Existing Cutefish-oriented CI workflows.
-
-These are transitional implementation details.
-
-GitHub Actions have been disabled in this repository pending
-review and migration of the inherited workflows.
-
-Do not install an unmodified build alongside Cutefish App Center
-on a production system: their current package and service
-identities can conflict.
+Native `.npkg` packaging is already in use for this application.
+Integration with foreign subsystems remains under development.
 
 ## Building and testing
 
-The inherited implementation targets Debian 13 AMD64
-and a compatible Cutefish development environment.
+Use the [NordOS Forge development environment](https://github.com/serjykalstryke/NordOS/blob/main/docs/DEVELOPMENT.md) and its staged
+Nord Toolkit SDK and Buildroot toolchain. The [native integration guide](docs/NORDOS.md)
+covers the package build and links to the disposable VM test.
 
-For detailed dependency setup, build instructions, provider
-behavior and test procedures, see the preserved
-[Cutefish App Center README](README.Cutefish.md).
+The CMake target remains `cutefish-app-center` for compatibility; this
+is not the native package or application identity. The transitional
+Linux installer can still use Cutefish package and service names.
+Do not co-install that build alongside Cutefish App Center on a
+production system.
 
-Clone the Nord repository rather than the original project:
-
-    git clone https://github.com/serjykalstryke/NordSoftwareCenter.git
-
-Use an isolated environment for development and package
-transaction testing.
-
-The inherited build instructions describe the original
-application and must not be interpreted as instructions
-for an already migrated Nord-native release.
+See [validation](docs/VALIDATION.md) for tests and the preserved
+[Cutefish README](README.Cutefish.md) for upstream history and legacy
+instructions. The repository's backend workflow is present, but GitHub
+Actions is currently disabled.
 
 ## Roadmap
 
-1. Establish independent package and application identities.
-2. Port the frontend to native Nord Toolkit.
-3. Adapt the graphical interface to Nord SoftGlass.
-4. Integrate NordOS application lifecycle and resource APIs.
-5. Establish integration with native Nord package management.
-6. Adapt foreign software providers to Nord Subsystems.
-7. Replace inherited CI and distribution infrastructure.
-
-Native Nord package formats, update contracts and subsystem
-management mechanisms will be defined through the wider
-NordOS architecture.
+- Expand the native catalog beyond installed applications.
+- Integrate application management and dependencies through NordOS services.
+- Adapt supported foreign software providers to managed Nord Subsystems.
 
 ## Related projects
 
