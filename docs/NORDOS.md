@@ -1,5 +1,7 @@
 # NordOS integration
 
+See [Current project state](PROJECT-STATE.md) for the capabilities, supported builds, and limits of this repository.
+
 The native app is **Nord Software**. Its package and registration ID is
 `nord-software`, and its bundle identifier is `org.nordos.software`. The
 legacy CMake target `cutefish-app-center` still builds the binary. The
