@@ -1,5 +1,10 @@
 # Validation — November 4, 2026
 
+**Historical validation log.** The entries below record the inherited
+Cutefish/Debian implementation. For the current native package and its
+disposable VM workflow, start with [NordOS integration](NORDOS.md).
+Historical provider results do not establish native NordOS support.
+
 Built on Debian 13 amd64 against the installed native Cutefish toolkit:
 `1.0~git20261102154148.6106b19-1+nordos.snap1`.
 

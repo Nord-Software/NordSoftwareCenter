@@ -1,13 +1,12 @@
 # Contributing
 
-This is an independent native Cutefish software-management project intended for use
-in both Cutefish and NordOS. Upstream adoption has not been agreed with Cutefish.
+Nord Software Center has two development paths: the isolated NordOS
+application, **Nord Software**, and the inherited Linux provider backend.
+For the native build, use the staged Nord Toolkit SDK and toolchain in
+the [Forge workspace](https://github.com/serjykalstryke/NordOS/blob/main/docs/DEVELOPMENT.md). See
+[NordOS integration](docs/NORDOS.md) for package construction.
 
-Please keep package providers, authorization, transaction previews and general
-UI improvements shared. Distribution branding belongs in configuration and
-packaging. See [NordOS integration](docs/NORDOS.md).
-
-For a bug report, include the App Center version, Debian/Cutefish versions, software
+For a bug report, include the app version, runtime (native NordOS or transitional Linux), software
 source, installation scope and visible error. Remove personal paths or other
 private details from logs. Do not attach credentials.
 
@@ -17,11 +16,12 @@ Before submitting a change:
 2. If touching Debian transactions, run
    `dbus-run-session -- python3 tests/test_packagekit_protocol.py -v` with
    `python3-gi`, `dbus` and `libpackagekit-glib2-18` installed.
-3. Build native UI changes against the current Cutefish toolkit and check
+3. Build native UI changes against the staged Nord Toolkit SDK and check
    the affected flow. `-DAPP_CENTER_BUILD_NATIVE_TEST=ON` builds inventory, details, home, asynchronous-icon, management, search and settings headless checks. These use isolated preference files.
-4. Use a fresh build directory and the system compiler for a release. The package script must pass its runtime linkage check against the target toolkit.
-5. Test package mutations on a disposable Debian 13 system. Distinguish mock or
-   protocol tests from real install/update/remove results in your pull request.
+4. Use the native package builder for NordOS, and test installation and
+   publication in a disposable [Forge VM](https://github.com/serjykalstryke/NordOS/blob/main/implementations/nordos-independent/tests/software-lifecycle.md).
+5. Test inherited provider mutations on a disposable Debian 13 system.
+   Distinguish fixture and protocol checks from real package operations.
 
 Preserve existing license notices. New project code uses BSD-3-Clause. Keep
 commits focused, and explain the user-visible change and relevant validation.

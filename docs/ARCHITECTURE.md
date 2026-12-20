@@ -1,6 +1,21 @@
 # Architecture
 
-`src/main.cpp` builds the native Cutefish views and invokes `backend/app_center_backend.py` as a separate unprivileged process. Requests are JSON on standard input; responses are newline-delimited progress events followed by a result. No shell is involved. Display strings never become commands.
+## Native NordOS application
+
+The C++20 frontend uses Nord Toolkit. The `nord-software` package
+starts the application in its isolated `--native` mode. In this mode,
+installed application discovery is mediated through the Nord User API.
+The application's interface is not the authority for system package
+transactions. Those are handled by Thor, Heimdall and the User API.
+See [NordOS integration](NORDOS.md) for the package and VM workflow.
+
+## Transitional Linux provider architecture
+
+The rest of this document describes the inherited Linux provider path,
+including legacy Cutefish names in packaging and integration. It does
+not describe the capabilities of the isolated native NordOS package.
+
+In the inherited provider mode, `src/main.cpp` invokes `backend/app_center_backend.py` as a separate unprivileged process. Requests are JSON on standard input; responses are newline-delimited progress events followed by a result. No shell is involved. Display strings never become commands.
 
 The backend has four providers:
 
