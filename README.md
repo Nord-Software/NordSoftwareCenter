@@ -88,7 +88,7 @@ Integration with foreign subsystems remains under development.
 
 ## Building and testing
 
-Use the [NordOS Forge development environment](https://github.com/serjykalstryke/NordOS/blob/main/docs/DEVELOPMENT.md) and its staged
+Use the [NordOS Forge development environment](https://github.com/Nord-Software/NordOS/blob/main/docs/DEVELOPMENT.md) and its staged
 Nord Toolkit SDK and Buildroot toolchain. The [native integration guide](docs/NORDOS.md)
 covers the package build and links to the disposable VM test.
 
@@ -111,10 +111,10 @@ Actions is currently disabled.
 
 ## Related projects
 
-- [NordOS](https://github.com/serjykalstryke/NordOS)
-- [Nord Toolkit](https://github.com/serjykalstryke/NordToolkit)
-- [Nord Framework](https://github.com/serjykalstryke/NordFramework)
-- [Nord Files](https://github.com/serjykalstryke/NordFiles)
+- [NordOS](https://github.com/Nord-Software/NordOS)
+- [Nord Toolkit](https://github.com/Nord-Software/NordToolkit)
+- [Nord Framework](https://github.com/Nord-Software/NordFramework)
+- [Nord Files](https://github.com/Nord-Software/NordFiles)
 
 ## License and attribution
 
