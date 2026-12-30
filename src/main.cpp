@@ -404,7 +404,7 @@ public:
         registerInterfaceIcons();
         m_sourceChoices=m_preferences.choices();
         auto brand=branding();
-        const auto displayName=brand["display_name"].toString("Nord Software");
+        const auto displayName = brand["display_name"].toString("AppTorv");
         m_displayName=displayName;
         m_author=brand["author"].toString("David Stinnett");m_brandIcon=brand["icon"].toString("org.nordos.software");
         m_distribution=brand["distribution_label"].toString("NordOS");m_projectUrl=brand["project_url"].toString("https://github.com/serjykalstryke/NordSoftwareCenter");
@@ -439,7 +439,7 @@ public:
         size(mark,36,36);
 
         label(brandRow,
-            brand["sidebar_name"].toString("Software"),
+            brand["sidebar_name"].toString(displayName),
             16,650,true);
 
         for(const auto& entry:std::vector<std::vector<std::string>>{

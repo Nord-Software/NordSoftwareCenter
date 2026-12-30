@@ -1,7 +1,7 @@
 # Contributing
 
 Nord Software Center has two development paths: the isolated NordOS
-application, **Nord Software**, and the inherited Linux provider backend.
+application, **AppTorv**, and the inherited Linux provider backend.
 For the native build, use the staged Nord Toolkit SDK and toolchain in
 the [Forge workspace](https://github.com/serjykalstryke/NordOS/blob/main/docs/DEVELOPMENT.md). See
 [NordOS integration](docs/NORDOS.md) for package construction.

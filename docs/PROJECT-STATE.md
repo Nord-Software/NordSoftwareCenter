@@ -1,6 +1,6 @@
-# Nord Software: current capabilities
+# AppTorv on NordOS
 
-Nord Software is the native NordOS frontend in this repository. The native
+AppTorv is the native NordOS frontend in this repository. The native
 package is named `nord-software` and starts explicitly in `--native` mode.
 The CMake target is still `cutefish-app-center`; this is a build name,
 not the app identity. The frontend uses Nord Toolkit and SoftGlass.

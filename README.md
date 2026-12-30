@@ -1,8 +1,8 @@
-# Nord Software Center
+# AppTorv for NordOS
 
 **Unified software discovery, installation and management for NordOS.**
 
-Nord Software Center is the graphical software-management
+AppTorv is the graphical software-management
 application being developed by Nord Software.
 
 Its purpose is to present a coherent software catalog and
@@ -22,17 +22,13 @@ The initial source revision is:
 
     4c04ae436498c394226b8f33d227150342fe0747
 
-Cutefish App Center remains a separate community project.
-
-Its development and potential adoption by Cutefish are
-independent of Nord Software Center.
-
-The projects may continue to share useful open-source work
-while their respective platform requirements evolve.
+[AppTorv for Linux](https://github.com/serjykalstryke/cutefish-app-store)
+shares the name and the project's origins. It ships separately for Debian 13.
+Use this repository for the native NordOS package.
 
 ## Current implementation
 
-The NordOS application is called **Nord Software**. Its C++20 frontend
+AppTorv’s C++20 frontend
 uses Nord Toolkit and SoftGlass. The native `nord-software` package
 runs in an isolated NordOS application session and reads installed
 applications through the Nord User API.
@@ -43,11 +39,11 @@ applications through the Nord User API.
 | Transitional Linux | The inherited Python backend and Debian, Flatpak, Snap and AppImage providers |
 
 The native build does not expose the full set of inherited providers.
-Nord Software does not authorize privileged operations itself.
+AppTorv does not authorize privileged operations itself.
 
 ## Target NordOS architecture
 
-Nord Software Center will become the graphical frontend
+AppTorv will become the graphical frontend
 for NordOS software distribution and management.
 
 Its long-term responsibilities include:
@@ -64,9 +60,7 @@ Its long-term responsibilities include:
 Native package management, installation authority and system
 update execution belong to the appropriate NordOS services.
 
-Nord Software Center should consume their defined interfaces
-rather than implement a separate privileged package-management
-architecture inside the graphical frontend.
+AppTorv uses the interfaces these services provide.
 
 ## Nord Subsystems
 
@@ -79,7 +73,7 @@ These include:
 - Nord Windows Subsystem.
 - Nord Darwin Subsystem.
 
-The eventual Software Center should present compatible software
+AppTorv should present compatible software
 without requiring users to manually assemble its execution
 environment.
 
