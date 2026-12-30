@@ -2,10 +2,10 @@
 
 See [Current project state](PROJECT-STATE.md) for the capabilities, supported builds, and limits of this repository.
 
-The native app is **Nord Software**. Its package and registration ID is
+The native app is **AppTorv**. Its package and registration ID is
 `nord-software`, and its bundle identifier is `org.nordos.software`. The
 legacy CMake target `cutefish-app-center` still builds the binary. The
-package builder installs it in the native bundle under its Nord name.
+launcher and the app use the same display name from `data/branding.json`.
 
 ## Build a native package
 

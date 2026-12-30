@@ -68,10 +68,11 @@ def compile_app(build, toolkit, version):
 
 def payload(binary, icon, version):
     branding = (ROOT / "data/branding.json").read_bytes()
-    require(json.loads(branding)["display_name"] == "Nord Software",
-            "Expected Nord Software branding.")
+    brand = json.loads(branding)
+    require(brand["display_name"] == brand["sidebar_name"] == "AppTorv",
+            "Expected AppTorv branding.")
     info = {
-        "CFBundleDisplayName": "Nord Software",
+        "CFBundleDisplayName": brand["display_name"],
         "CFBundleExecutable": "launch",
         "CFBundleIdentifier": "org.nordos.software",
         "CFBundlePackageType": "APPL",
