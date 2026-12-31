@@ -8,7 +8,7 @@ not the app identity. The frontend uses Nord Toolkit and SoftGlass.
 | Area | Native NordOS | Transitional Linux |
 | --- | --- | --- |
 | Installed apps | Discover registrations through the Nord User API | Inventory from the inherited provider backend |
-| Catalog and sources | Installed apps are the established native workflow; a broader native distribution catalog is not established | Debian, Flatpak, Snap and AppImage adapters, with provider-specific behavior |
+| Catalog and sources | Signed local offers and protected install requests in managed sessions. No public repository. | Debian, Flatpak, Snap and AppImage adapters, with provider-specific behavior |
 | Privileged operations | Thor and Heimdall own review and execution; the UI does not authorize them | Inherited host provider and authorization paths |
 | Packaging | Native `.npkg` built using the Forge SDK and deployed in the NordOS test workflow | Inherited packaging and service names, with compatibility restrictions |
 
