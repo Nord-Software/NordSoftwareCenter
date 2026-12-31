@@ -524,6 +524,8 @@ public:
         m_window.setContentView(std::move(drop));
         setupMenu();
         if(m_native) {
+            m_catalogPoll.setSingleShot(true);
+            m_catalogPoll.onTimeout = [this] { loadNativeCatalog(); };
             navigate("installed");
         }
         else if(startOnUpdates){
@@ -642,11 +644,16 @@ private:
     }
     void navigate(const std::string& page, bool checkForUpdates=false) {
         if(m_busy)return;
+        m_catalogPoll.stop();
         m_debounce.stop();m_browseTitle.clear();m_browseQuery.clear();
         cancelDetails();m_userSelected=false;
         if(page!="installed"){cancelUpdateCheck();discardStartupUpdates();}
         m_page=page;m_mode=page=="installed"?"installed":"search";
         m_search->setText("");m_source->setCurrentIndex(0);m_reviewedFile.clear();refresh(checkForUpdates);
+        if (m_native && page == "discover")
+        {
+            loadNativeCatalog();
+        }
         if(page=="installed" && !m_native)loadUpdateCheckStatus();
     }
     void openUpdates(bool checkForUpdates=false) {
@@ -665,8 +672,18 @@ private:
     void reloadView() {
         if(m_busy)return;
         if(m_native){
-            if(m_page=="installed")loadNativeInventory();
-            else refresh();
+            if (m_page == "discover")
+            {
+                loadNativeCatalog();
+            }
+            else if (m_page == "installed")
+            {
+                loadNativeInventory();
+            }
+            else
+            {
+                refresh();
+            }
             return;
         }
         if(m_page=="installed"){m_updatesLoaded=false;loadLibrary(true);return;}
@@ -678,6 +695,239 @@ private:
         m_detail->setContent<ui::Column>();
         m_detail->setVisible(false);m_warnings->setVisible(false);m_footer->setVisible(false);
     }
+    static std::string lowercase(std::string value)
+    {
+        std::transform(value.begin(), value.end(), value.begin(), [](unsigned char character)
+        {
+            return static_cast<char>(std::tolower(character));
+        });
+        return value;
+    }
+
+    static bool hasNativeSession()
+    {
+        const char* channel = std::getenv("NORD_USER_API_CHANNEL");
+        return channel && std::string_view(channel) == "stdin-seqpacket-v1";
+    }
+
+    void catalogError(const std::string& message)
+    {
+        m_catalogPoll.stop();
+        m_catalog.clear();
+        m_catalogError = message;
+        busy(false);
+        renderNativePage();
+    }
+
+    void loadNativeCatalog()
+    {
+        if (m_busy || m_page != "discover")
+        {
+            return;
+        }
+
+        if (!hasNativeSession())
+        {
+            catalogError("An authenticated NordOS session is required.");
+            return;
+        }
+
+        m_catalogPoll.stop();
+        busy(true);
+        const bool started = m_userApi->request(
+            "software.catalog", {}, [this](base::UserApiClient::Result result)
+            {
+                if (!result.ok)
+                {
+                    catalogError(result.error);
+                    return;
+                }
+
+                const auto& items = result.data.toArray();
+                if (!result.data.isArray() || !std::all_of(items.begin(), items.end(), validOffer))
+                {
+                    catalogError("Invalid software catalog response.");
+                    return;
+                }
+
+                busy(false);
+                if (!m_catalogError.empty() || m_catalog != items || items.empty())
+                {
+                    m_catalogError.clear();
+                    m_catalog = items;
+                    renderNativePage();
+                }
+
+                // A queued request has no installation authority. Wait for
+                // Heimdall to confirm publication and user registration.
+                for (const auto& offer : m_catalog)
+                {
+                    const auto state = str(offer, "state");
+                    if (state == "submitting" || state == "pending")
+                    {
+                        m_catalogPoll.start(1s);
+                        break;
+                    }
+                }
+            });
+
+        if (!started)
+        {
+            catalogError("Could not contact the NordOS catalog.");
+        }
+    }
+
+    static bool validOffer(const J& offer)
+    {
+        if (!offer.isObject() || !offer["dependencies"].isObject())
+        {
+            return false;
+        }
+
+        for (const auto key : {"id", "name", "package", "publisher", "version", "state"})
+        {
+            if (str(offer, key).empty())
+            {
+                return false;
+            }
+        }
+
+        const auto artifact = str(offer, "artifact");
+        return artifact.size() == 64 &&
+               artifact.find_first_not_of("0123456789abcdef") == std::string::npos;
+    }
+
+    void requestNativeInstall(const std::string& artifact)
+    {
+        if (m_busy || !hasNativeSession())
+        {
+            return;
+        }
+
+        busy(true, true);
+        m_status->setText("Requesting installation review…");
+        const bool started = m_userApi->request(
+            "software.request_install", {{"artifact", artifact}},
+            [this](base::UserApiClient::Result result)
+            {
+                if (!result.ok)
+                {
+                    catalogError(result.error);
+                    return;
+                }
+                if (str(result.data, "state") != "submitting")
+                {
+                    catalogError("NordOS could not confirm the request.");
+                    return;
+                }
+
+                busy(false);
+                m_nativeLoaded = false;
+                loadNativeCatalog();
+            });
+
+        if (!started)
+        {
+            catalogError("Could not request installation review.");
+        }
+    }
+
+    void renderOffer(ui::Column* content, const J& offer)
+    {
+        auto* panel = content->addChild<Panel>();
+        size(panel, -1, -1, true);
+        panel->setMargins(ui::Margins::all(16));
+
+        auto* row = panel->addChild<ui::Row>();
+        row->setSpacing(16);
+        size(row, -1, -1, true);
+        auto* icon = row->addChild<ui::IconImage>("application-x-executable", 48);
+        size(icon, 48, 48);
+
+        auto* info = row->addChild<ui::Column>();
+        info->setSpacing(6);
+        size(info, -1, -1, true);
+        label(info, str(offer, "name"), 18, 650, true);
+        label(info, str(offer, "version") + " · " + str(offer, "publisher"), 13, 500, true);
+        if (!str(offer, "summary").empty())
+        {
+            label(info, str(offer, "summary"), 13, 400, true);
+        }
+
+        for (const auto& [library, version] : offer["dependencies"].toObject())
+        {
+            label(info, "Requires " + library + " " + version.toString(), 12, 400, true);
+        }
+
+        const auto state = str(offer, "state");
+        if (state == "available")
+        {
+            auto* install = row->addChild<ui::DialogButton>("Install", true);
+            install->onClicked = [this, artifact = str(offer, "artifact")]
+            {
+                requestNativeInstall(artifact);
+            };
+            return;
+        }
+
+        std::string status = "Unavailable for this session";
+        if (state == "submitting")
+        {
+            status = "Submitting for review…";
+        }
+        else if (state == "pending")
+        {
+            status = "Waiting for protected review…";
+        }
+        else if (state == "published")
+        {
+            status = "Installed · Available in the Dashboard";
+        }
+        else if (state == "failed")
+        {
+            status = "Installation or publication did not complete.";
+        }
+        label(info, status, 13, 550, true);
+    }
+
+    void renderNativeCatalog(ui::Column* content)
+    {
+        m_title->setText("Catalog");
+        m_subtitle->setText("Signed NordOS packages. Install and Publish require separate approvals.");
+        if (!m_catalogError.empty())
+        {
+            label(content, m_catalogError, 14, 500, true);
+            return;
+        }
+
+        const auto query = lowercase(m_search->text());
+        size_t count = 0;
+        for (const auto& offer : m_catalog)
+        {
+            const auto keywords = str(offer, "name") + " " + str(offer, "id") + " " +
+                                  str(offer, "publisher") + " " + str(offer, "package");
+            if (lowercase(keywords).find(query) != std::string::npos)
+            {
+                renderOffer(content, offer);
+                ++count;
+            }
+        }
+
+        if (!count)
+        {
+            if (m_catalog.empty())
+            {
+                label(content, "No packages are available in this session.", 14, 500, true);
+            }
+            else
+            {
+                label(content, "No matching applications.", 14, 500, true);
+            }
+        }
+        m_footer->setVisible(true);
+        m_status->setText(std::to_string(count) + (count == 1 ? " package" : " packages"));
+    }
+
     void loadNativeInventory() {
         if(m_busy || !m_userApi)return;
 
@@ -685,9 +935,8 @@ private:
         m_nativeLoaded=false;
         m_nativeError.clear();
 
-        const char* channel=std::getenv("NORD_USER_API_CHANNEL");
-
-        if(!channel || std::string(channel)!="stdin-seqpacket-v1"){
+        if (!hasNativeSession())
+        {
             m_nativeError="An authenticated NordOS session is required.";
             renderNativePage();
             return;
@@ -739,9 +988,9 @@ private:
         const bool installed=m_page=="installed";
 
         m_back->setVisible(false);
-        m_controls->setVisible(installed);
+        m_controls->setVisible(installed || m_page == "discover");
         m_source->setVisible(false);
-        m_reload->setVisible(installed);
+        m_reload->setVisible(installed || m_page == "discover");
         m_reload->setText("Reload");
         m_managementControls->setVisible(false);
         m_metadataControls->setVisible(false);
@@ -760,10 +1009,7 @@ private:
 
         if(!installed){
             if(m_page=="discover"){
-                m_title->setText("Catalog");
-                m_subtitle->setText("Nord Software Repository");
-                label(content,"The software repository is not configured.",18,600,true);
-                label(content,"Installed applications are available in the Installed section.",13,400,true);
+                renderNativeCatalog(content);
             }
             else if(m_page=="files"){
                 m_title->setText("Install from File");
@@ -792,16 +1038,7 @@ private:
             return;
         }
 
-        auto lower=[](std::string value){
-            std::transform(
-                value.begin(), value.end(), value.begin(),
-                [](unsigned char c){
-                    return char(std::tolower(c));
-                });
-            return value;
-        };
-
-        const auto query=lower(m_search->text());
+        const auto query = lowercase(m_search->text());
         size_t count=0;
 
         for(const auto& item:m_nativeInventory){
@@ -811,7 +1048,7 @@ private:
             const auto category=str(item,"category");
 
             if(!query.empty() &&
-               lower(name+" "+id+" "+environment+" "+category)
+               lowercase(name+" "+id+" "+environment+" "+category)
                    .find(query)==std::string::npos)
                 continue;
 
@@ -1879,6 +2116,9 @@ private:
     bool m_nativeLoaded=false;
     std::string m_nativeError;
     J::Array m_nativeInventory;
+    J::Array m_catalog;
+    std::string m_catalogError;
+    base::Timer m_catalogPoll{&m_app.loop()};
     std::unique_ptr<base::UserApiClient> m_userApi;
 
     bool m_preview=false,m_busy=false,m_mutating=false;

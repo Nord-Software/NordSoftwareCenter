@@ -35,7 +35,7 @@ applications through the Nord User API.
 
 | Mode | What it supports |
 | --- | --- |
-| Native NordOS | Installed application discovery through the Nord User API; native packaging and deployment through Thor and Heimdall |
+| Native NordOS | Installed application discovery, signed local offers and protected installation requests in catalog-enabled sessions |
 | Transitional Linux | The inherited Python backend and Debian, Flatpak, Snap and AppImage providers |
 
 The native build does not expose the full set of inherited providers.
@@ -99,7 +99,7 @@ Actions is currently disabled.
 
 ## Roadmap
 
-- Expand the native catalog beyond installed applications.
+- Expand the local catalog to support signed online repositories.
 - Integrate application management and dependencies through NordOS services.
 - Adapt supported foreign software providers to managed Nord Subsystems.
 
